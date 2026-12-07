@@ -1,2 +1,7 @@
+[project]
+name = "job-feed-starter"
+version = "0.1.0"
+dependencies = ["flask"]
+
 [tool.vercel]
 entrypoint = "api.jobs:app"
