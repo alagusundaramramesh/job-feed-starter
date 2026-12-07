@@ -1,1 +1,255 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fresher Job Feed</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 4px;
+    }
+    .count {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 0 0 14px;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 480px) {
+      .controls { flex-direction: row; }
+      .controls input { flex: 2; }
+      .controls select { flex: 1; }
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--text);
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .title {
+      font-weight: 600;
+      font-size: 1.05rem;
+      margin: 0 0 4px;
+    }
+    .title a {
+      color: var(--text);
+      text-decoration: none;
+    }
+    .title a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .company {
+      font-size: 0.95rem;
+      margin: 0 0 8px;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .badge {
+      background: #eff6ff;
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 32px 12px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Fresher Job Feed</h1>
+    <p class="count" id="count">Loading jobs...</p>
+
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search role or company..." aria-label="Search jobs" />
+      <select id="city" aria-label="Filter by city">
+        <option value="">All cities</option>
+      </select>
+    </div>
+
+    <div class="list" id="list"></div>
+  </main>
+
+  <script>
+    const ALIASES = {
+      bangalore: "Bengaluru",
+      gurgaon: "Gurugram",
+      delhi: "New Delhi",
+      "navi mumbai": "Mumbai"
+    };
+
+    const normalizeCity = (c) => {
+      const s = c.trim();
+      return ALIASES[s.toLowerCase()] || s.replace(/\b\w/g, (m) => m.toUpperCase());
+    };
+
+    const minYears = (exp) => {
+      const e = exp.toLowerCase();
+      if (e.includes("fresher") || e.includes("intern")) return 0;
+      const nums = e.match(/\d+/g);
+      return nums ? Math.min(...nums.map(Number)) : null;
+    };
+
+    const cleanJobs = (jobs) => {
+      const seen = new Set();
+      return jobs
+        .filter((j) => {
+          const y = minYears(j.experience || "");
+          if (y === null || y > 1) return false;
+          const key = `${j.company.trim().toLowerCase()}|${j.title.trim().toLowerCase()}|${normalizeCity(j.city).toLowerCase()}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .map((j) => ({ ...j, city: normalizeCity(j.city) }))
+        .sort((a, b) => (b.posted_on || "").localeCompare(a.posted_on || ""));
+    };
+
+    let allJobs = [];
+    const listEl = document.getElementById("list");
+    const countEl = document.getElementById("count");
+    const searchEl = document.getElementById("search");
+    const cityEl = document.getElementById("city");
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      const city = cityEl.value;
+
+      const filtered = allJobs.filter((j) => {
+        if (city && j.city !== city) return false;
+        if (q && !j.title.toLowerCase().includes(q) && !j.company.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      countEl.textContent = `Showing ${filtered.length} fresher job${filtered.length === 1 ? "" : "s"}`;
+      listEl.replaceChildren();
+
+      if (!filtered.length) {
+        const p = document.createElement("p");
+        p.className = "empty";
+        p.textContent = "No matching jobs found.";
+        listEl.appendChild(p);
+        return;
+      }
+
+      for (const job of filtered) {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const title = document.createElement("h2");
+        title.className = "title";
+        const link = document.createElement("a");
+        link.href = job.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = job.title;
+        title.appendChild(link);
+
+        const company = document.createElement("p");
+        company.className = "company";
+        company.textContent = job.company;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+
+        const exp = document.createElement("span");
+        exp.className = "badge";
+        exp.textContent = job.experience;
+
+        const loc = document.createElement("span");
+        loc.textContent = job.city;
+
+        const date = document.createElement("span");
+        date.textContent = job.posted_on;
+
+        meta.append(exp, loc, date);
+        card.append(title, company, meta);
+        listEl.appendChild(card);
+      }
+    }
+
+    async function init() {
+      try {
+        let res = await fetch("/jobs");
+        if (!res.ok) throw new Error("API unavailable");
+        allJobs = await res.json();
+      } catch {
+        const res = await fetch("./data/jobs.json");
+        allJobs = cleanJobs(await res.json());
+      }
+
+      const cities = [...new Set(allJobs.map((j) => j.city))].sort();
+      for (const c of cities) {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        cityEl.appendChild(opt);
+      }
+
+      searchEl.addEventListener("input", render);
+      cityEl.addEventListener("change", render);
+      render();
+    }
+
+    init().catch(() => {
+      countEl.textContent = "Failed to load jobs.";
+    });
+  </script>
+</body>
+</html>
